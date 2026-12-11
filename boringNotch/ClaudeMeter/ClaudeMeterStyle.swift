@@ -80,14 +80,15 @@ enum ClaudeMeterFormat {
         return date.formatted(.relative(presentation: .numeric))
     }
 
-    /// The account is a Claude config dir; show it the way the panel does,
-    /// with the home folder as `~` ("~/.claude").
+    /// The account is a Claude config dir. The default `~/.claude` goes
+    /// unnamed (it's the usual case and the header is short of room); any
+    /// other shows as `~/.claude-work`.
     static func accountName(_ account: String?) -> String? {
         guard let account, !account.isEmpty else { return nil }
         let home = ClaudeMeterModel.stateDir
             .deletingLastPathComponent().deletingLastPathComponent().path
-        if account.hasPrefix(home) { return "~" + String(account.dropFirst(home.count)) }
-        return account
+        let short = account.hasPrefix(home) ? "~" + String(account.dropFirst(home.count)) : account
+        return short == "~/.claude" || short == "~/.claude/" ? nil : short
     }
 }
 

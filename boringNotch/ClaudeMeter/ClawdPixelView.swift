@@ -27,7 +27,10 @@ struct ClawdPixelView: View {
     var body: some View {
         Canvas { context, size in
             let cols = Self.rows[0].count, rowCount = Self.rows.count
-            let cell = floor(min(size.width / CGFloat(cols), size.height / CGFloat(rowCount)))
+            // Whole points when there's room; at notch size (about 20 pt wide)
+            // a whole-point floor would shrink Clawd to half the space.
+            let fit = min(size.width / CGFloat(cols), size.height / CGFloat(rowCount))
+            let cell = fit >= 3 ? floor(fit) : fit
             guard cell > 0 else { return }
             let originX = (size.width - cell * CGFloat(cols)) / 2
             let originY = (size.height - cell * CGFloat(rowCount)) / 2

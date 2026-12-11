@@ -299,12 +299,21 @@ private struct ClaudeMeterOthers: View {
     let accounts: [ClaudeMeterStatus.OtherAccount]
     let now: Date
 
+    /// Rows that fit the notch's height without scrolling.
+    private static let fitting = 4
+
     var body: some View {
-        ScrollView(.vertical, showsIndicators: false) {
-            VStack(alignment: .leading, spacing: 9) {
-                ForEach(accounts) { account in
-                    ClaudeMeterOtherRow(account: account, now: now)
-                }
+        if accounts.count > Self.fitting {
+            ScrollView(.vertical, showsIndicators: false) { rows }
+        } else {
+            rows.frame(maxHeight: .infinity, alignment: .center)
+        }
+    }
+
+    private var rows: some View {
+        VStack(alignment: .leading, spacing: 11) {
+            ForEach(accounts) { account in
+                ClaudeMeterOtherRow(account: account, now: now)
             }
         }
     }

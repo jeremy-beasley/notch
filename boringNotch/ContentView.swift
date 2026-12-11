@@ -23,6 +23,7 @@ struct ContentView: View {
     @ObservedObject var batteryModel = BatteryStatusViewModel.shared
     @ObservedObject var brightnessManager = BrightnessManager.shared
     @ObservedObject var volumeManager = VolumeManager.shared
+    @ObservedObject var claudeMeter = ClaudeMeterModel.shared
     @State private var hoverTask: Task<Void, Never>?
     @State private var isHovering: Bool = false
     @State private var anyDropDebounceTask: Task<Void, Never>?
@@ -70,6 +71,8 @@ struct ContentView: View {
             && coordinator.musicLiveActivityEnabled && !vm.hideOnClosed
         {
             chinWidth += (2 * max(0, vm.effectiveClosedNotchHeight - 12) + 20)
+        } else if showsClaudeMeterAtRest {
+            chinWidth += (2 * claudeMeterWingWidth + 20)
         } else if !coordinator.expandingView.show && vm.notchState == .closed
             && (!musicManager.isPlaying && musicManager.isPlayerIdle) && Defaults[.showNotHumanFace]
             && !vm.hideOnClosed
@@ -78,6 +81,18 @@ struct ContentView: View {
         }
 
         return chinWidth
+    }
+
+    /// Claude Meter at rest: the notch is closed, nothing more important
+    /// (a HUD, battery, or playing music) is showing, and Clawdmeter is live.
+    private var showsClaudeMeterAtRest: Bool {
+        !coordinator.expandingView.show && vm.notchState == .closed && !vm.hideOnClosed
+            && claudeMeter.live != nil
+    }
+
+    /// Each side of the camera: room for Clawd on the left and "100%" on the right.
+    private var claudeMeterWingWidth: CGFloat {
+        max(vm.effectiveClosedNotchHeight - 12, 36)
     }
 
     var body: some View {
@@ -214,6 +229,7 @@ struct ContentView: View {
         .background(dragDetector)
         .preferredColorScheme(.dark)
         .environmentObject(vm)
+        .onAppear { claudeMeter.start() }
         .onChange(of: vm.anyDropZoneTargeting) { _, isTargeted in
             anyDropDebounceTask?.cancel()
 
@@ -290,6 +306,8 @@ struct ContentView: View {
                       } else if (!coordinator.expandingView.show || coordinator.expandingView.type == .music) && vm.notchState == .closed && (musicManager.isPlaying || !musicManager.isPlayerIdle) && coordinator.musicLiveActivityEnabled && !vm.hideOnClosed {
                           MusicLiveActivity()
                               .frame(alignment: .center)
+                      } else if showsClaudeMeterAtRest {
+                          ClaudeMeterLiveActivity()
                       } else if !coordinator.expandingView.show && vm.notchState == .closed && (!musicManager.isPlaying && musicManager.isPlayerIdle) && Defaults[.showNotHumanFace] && !vm.hideOnClosed  {
                           BoringFaceAnimation()
                        } else if vm.notchState == .open {
@@ -349,6 +367,8 @@ struct ContentView: View {
                         NotchHomeView(albumArtNamespace: albumArtNamespace)
                     case .shelf:
                         ShelfView()
+                    case .claude:
+                        ClaudeMeterView()
                     }
                 }
                 .transition(
@@ -484,6 +504,24 @@ struct ContentView: View {
             height: vm.effectiveClosedNotchHeight,
             alignment: .center
         )
+    }
+
+    @ViewBuilder
+    func ClaudeMeterLiveActivity() -> some View {
+        let wingHeight = max(0, vm.effectiveClosedNotchHeight - 12)
+        HStack {
+            ClaudeMeterCompactLeading()
+                .frame(width: wingHeight, height: max(0, wingHeight - 4))
+                .frame(width: claudeMeterWingWidth, alignment: .leading)
+
+            Rectangle()
+                .fill(.black)
+                .frame(width: vm.closedNotchSize.width + -cornerRadiusInsets.closed.top)
+
+            ClaudeMeterCompactTrailing()
+                .frame(width: claudeMeterWingWidth, height: wingHeight, alignment: .trailing)
+        }
+        .frame(height: vm.effectiveClosedNotchHeight, alignment: .center)
     }
 
     @ViewBuilder

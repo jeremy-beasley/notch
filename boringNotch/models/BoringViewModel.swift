@@ -192,7 +192,16 @@ class BoringViewModel: NSObject, ObservableObject {
     func open() {
         self.notchSize = openNotchSize
         self.notchState = .open
-        
+
+        // Claude Meter: open straight to the Claude tab when nothing is
+        // playing, unless another tab (the Shelf, a kept last tab) was chosen.
+        let claudeMeterAvailable = MainActor.assumeIsolated {
+            ClaudeMeterModel.shared.state != .notInstalled
+        }
+        if coordinator.currentView == .home && !MusicManager.shared.isPlaying && claudeMeterAvailable {
+            coordinator.currentView = .claude
+        }
+
         // Force music information update when notch is opened
         MusicManager.shared.forceUpdate()
     }

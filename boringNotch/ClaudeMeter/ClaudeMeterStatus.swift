@@ -59,6 +59,50 @@ struct ClaudeMeterStatus: Decodable, Equatable {
     var pausedUntil: Int64?
     /// Per-account problems.
     var errors: [AccountError]
+    /// The other accounts and tools (ChatGPT, Antigravity, Grok, more Claude
+    /// accounts), listed under the shown one. Only Jeremy's `jeremy/custom`
+    /// Clawdmeter build writes these; upstream leaves them out.
+    var others: [OtherAccount]
+
+    struct OtherAccount: Decodable, Equatable, Identifiable {
+        var id: String { name }
+        /// "ChatGPT", "Antigravity", "Antigravity+", "Grok", "Claude · .claude-work".
+        var name: String
+        /// A Codex account: Clawdmeter draws its bars neutral.
+        var codex: Bool
+        var sessionPct: Int?
+        var weekPct: Int?
+        /// A spend-capped account's spend % (no session or week).
+        var spendPct: Int?
+        var sessionResetsAt: Int64?
+        var weekResetsAt: Int64?
+        var readAt: Int64?
+        /// "claude", "openai", "antigravity", "xai", or empty.
+        var logo: String
+
+        enum CodingKeys: String, CodingKey {
+            case name, codex, logo
+            case sessionPct = "session_pct"
+            case weekPct = "week_pct"
+            case spendPct = "spend_pct"
+            case sessionResetsAt = "session_resets_at"
+            case weekResetsAt = "week_resets_at"
+            case readAt = "read_at"
+        }
+
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            name = try c.decodeIfPresent(String.self, forKey: .name) ?? "Other"
+            codex = try c.decodeIfPresent(Bool.self, forKey: .codex) ?? false
+            sessionPct = try c.decodeIfPresent(Int.self, forKey: .sessionPct)
+            weekPct = try c.decodeIfPresent(Int.self, forKey: .weekPct)
+            spendPct = try c.decodeIfPresent(Int.self, forKey: .spendPct)
+            sessionResetsAt = try c.decodeIfPresent(Int64.self, forKey: .sessionResetsAt)
+            weekResetsAt = try c.decodeIfPresent(Int64.self, forKey: .weekResetsAt)
+            readAt = try c.decodeIfPresent(Int64.self, forKey: .readAt)
+            logo = try c.decodeIfPresent(String.self, forKey: .logo) ?? ""
+        }
+    }
 
     struct AccountError: Decodable, Equatable {
         var dir: String
@@ -92,7 +136,7 @@ struct ClaudeMeterStatus: Decodable, Equatable {
         case loggedOut = "logged_out"
         case attention, activity, sessions, hooks, polling
         case pausedUntil = "paused_until"
-        case errors
+        case errors, others
     }
 
     init(from decoder: Decoder) throws {
@@ -119,5 +163,6 @@ struct ClaudeMeterStatus: Decodable, Equatable {
         polling = try c.decodeIfPresent(Bool.self, forKey: .polling) ?? false
         pausedUntil = try c.decodeIfPresent(Int64.self, forKey: .pausedUntil)
         errors = try c.decodeIfPresent([AccountError].self, forKey: .errors) ?? []
+        others = try c.decodeIfPresent([OtherAccount].self, forKey: .others) ?? []
     }
 }

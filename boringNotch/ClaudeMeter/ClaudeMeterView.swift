@@ -95,10 +95,21 @@ private struct ClaudeMeterLive: View {
     let model: ClaudeMeterModel
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            header
-            meters
-            footer
+        HStack(alignment: .top, spacing: 16) {
+            VStack(alignment: .leading, spacing: 10) {
+                header
+                meters
+                footer
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+
+            if !status.others.isEmpty {
+                Rectangle()
+                    .fill(Color.white.opacity(0.1))
+                    .frame(width: 1)
+                ClaudeMeterOthers(accounts: status.others, now: now)
+                    .frame(width: 168)
+            }
         }
     }
 
@@ -255,15 +266,18 @@ private struct ClaudeMeterTrack: View {
     let percent: Int?
     let pace: ClaudeMeterPace?
     var height: CGFloat = 6
+    /// Overrides the pace/threshold colour.
+    var color: Color?
 
     var body: some View {
         GeometryReader { geo in
             let fraction = CGFloat(min(max(percent ?? 0, 0), 100)) / 100
             ZStack(alignment: .leading) {
                 Capsule().fill(ClaudeMeterPalette.track)
+                    .frame(height: height)
                 Capsule()
-                    .fill(ClaudeMeterPalette.fill(percent: percent, pace: pace))
-                    .frame(width: max(fraction > 0 ? height : 0, geo.size.width * fraction))
+                    .fill(color ?? ClaudeMeterPalette.fill(percent: percent, pace: pace))
+                    .frame(width: max(fraction > 0 ? height : 0, geo.size.width * fraction), height: height)
                 if let pace {
                     RoundedRectangle(cornerRadius: 1)
                         .fill(Color.white.opacity(0.85))
@@ -273,7 +287,95 @@ private struct ClaudeMeterTrack: View {
             }
             .frame(height: geo.size.height)
         }
-        .frame(height: height + 8)
+        .frame(height: pace == nil ? height : height + 8)
+    }
+}
+
+// MARK: - Other accounts and tools
+
+/// ChatGPT, Antigravity and the rest, as the panel lists them under the
+/// shown account: a name with "S 12% · W 40%", then a short bar for each.
+private struct ClaudeMeterOthers: View {
+    let accounts: [ClaudeMeterStatus.OtherAccount]
+    let now: Date
+
+    var body: some View {
+        ScrollView(.vertical, showsIndicators: false) {
+            VStack(alignment: .leading, spacing: 9) {
+                ForEach(accounts) { account in
+                    ClaudeMeterOtherRow(account: account, now: now)
+                }
+            }
+        }
+    }
+}
+
+private struct ClaudeMeterOtherRow: View {
+    let account: ClaudeMeterStatus.OtherAccount
+    let now: Date
+
+    /// A window whose reset has passed holds the last window's numbers:
+    /// show no data, never a stale % (as Clawdmeter does).
+    private func current(_ pct: Int?, _ resets: Int64?) -> Int? {
+        guard let resets else { return pct }
+        return resets > Int64(now.timeIntervalSince1970) ? pct : nil
+    }
+
+    private var session: Int? { current(account.sessionPct, account.sessionResetsAt) }
+    private var week: Int? { current(account.weekPct, account.weekResetsAt) }
+
+    private func fill(_ pct: Int?) -> Color {
+        account.codex ? Color.white.opacity(0.7) : ClaudeMeterPalette.fill(percent: pct, pace: nil)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 6) {
+                ClaudeMeterLogo(key: account.logo, name: account.name)
+                Text(account.name)
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                Spacer(minLength: 4)
+                Text(numbers)
+                    .font(.system(size: 10))
+                    .monospacedDigit()
+                    .foregroundStyle(ClaudeMeterPalette.dim)
+                    .lineLimit(1)
+                    .fixedSize()
+            }
+            HStack(spacing: 6) {
+                if let spend = account.spendPct {
+                    ClaudeMeterTrack(percent: spend, pace: nil, height: 3, color: fill(spend))
+                } else {
+                    ClaudeMeterTrack(percent: session, pace: nil, height: 3, color: fill(session))
+                    ClaudeMeterTrack(percent: week, pace: nil, height: 3, color: fill(week))
+                }
+            }
+        }
+    }
+
+    private var numbers: String {
+        func pct(_ v: Int?) -> String { v.map { "\($0)%" } ?? "--" }
+        if let spend = account.spendPct { return "Spend \(spend)%" }
+        return "S \(pct(session)) · W \(pct(week))"
+    }
+}
+
+/// A small mark for the row. Clawdmeter bundles the tools' logos; here a
+/// monogram stands in so no third-party artwork is copied into this fork.
+private struct ClaudeMeterLogo: View {
+    let key: String
+    let name: String
+
+    var body: some View {
+        Text(String(name.prefix(1)).uppercased())
+            .font(.system(size: 9, weight: .bold, design: .rounded))
+            .foregroundStyle(.black)
+            .frame(width: 14, height: 14)
+            .background(Circle().fill(key == "claude" ? ClaudeMeterPalette.claude : Color.white.opacity(0.75)))
+            .accessibilityHidden(true)
     }
 }
 

@@ -103,17 +103,13 @@ extension ClaudeMeterStatus {
                         window: ClaudeMeterPace.weekWindow, now: Date())
     }
 
-    /// The one number for the closed notch. Guess: the fuller of session and
-    /// weekly, since that's the limit you'd hit first (the menu bar showed
-    /// weekly 26% while the session was at 1%).
+    /// The one number for the closed notch: the session %
+    /// (0% while no 5-hour window is running). Accounts with no session
+    /// meter fall back to their only number: spend %, or weekly %.
     var headline: (percent: Int, pace: ClaudeMeterPace?)? {
         if spend { return sessionPct.map { ($0, nil) } }
-        let session = (noSessionLimit || !windowStarted) ? nil : sessionPct
-        switch (session, weekPct) {
-        case let (s?, w?): return s >= w ? (s, sessionPace) : (w, weekPace)
-        case let (s?, nil): return (s, sessionPace)
-        case let (nil, w?): return (w, weekPace)
-        default: return nil
-        }
+        if noSessionLimit { return weekPct.map { ($0, weekPace) } }
+        if !windowStarted { return (0, nil) }
+        return sessionPct.map { ($0, sessionPace) }
     }
 }

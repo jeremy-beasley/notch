@@ -3,7 +3,7 @@
 //  Claude Meter tab
 //
 //  The closed notch at rest, like the menu bar item: Clawd on the left of
-//  the camera, the fuller of session and weekly % on the right. The host
+//  the camera, the session % on the right. The host
 //  draws the black middle and decides when this shows.
 //
 
